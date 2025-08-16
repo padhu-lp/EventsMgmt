@@ -66,6 +66,9 @@ function WeddingDetails() {
         <Link to={`/wedding/${weddingId}/photos`} className="action-button">
           📸 Upload Photos
         </Link>
+        <Link to={`/wedding/${weddingId}/admin`} className="action-button admin-link">
+          👑 Admin Dashboard
+        </Link>
       </div>
 
       {events.length > 0 && (
