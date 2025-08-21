@@ -41,21 +41,14 @@ function Landing() {
         <p>Your Wedding Planning Companion</p>
         
         <div className="invite-form">
-          <h2>Enter Your Invitation Code</h2>
-          <form onSubmit={handleSubmit}>
-            <input
-              type="text"
-              placeholder="Enter invitation code"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-              required
-              disabled={loading}
-            />
-            <button type="submit" disabled={loading || !inviteCode.trim()}>
-              {loading ? 'Checking...' : 'Continue'}
-            </button>
-          </form>
-          {error && <p className="error-message">{error}</p>}
+          <h2>Guest Access</h2>
+          <p>Access your wedding invitation and RSVP using your email address</p>
+          <button 
+            onClick={() => navigate('/guest/login')}
+            className="guest-login-button"
+          >
+            🎊 Guest Login
+          </button>
         </div>
 
         <div className="features">
@@ -66,6 +59,16 @@ function Landing() {
             <li>📸 Upload and share photos</li>
             <li>💌 Stay updated with notifications</li>
           </ul>
+        </div>
+
+        <div className="admin-access">
+          <button 
+            onClick={() => navigate('/admin/login')}
+            className="admin-login-button"
+          >
+            👑 Admin Login
+          </button>
+          <p className="admin-note">For wedding hosts and administrators</p>
         </div>
       </div>
     </div>

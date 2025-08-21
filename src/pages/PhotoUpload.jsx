@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useGuestAuth } from '../hooks/useGuestAuth'
 
 function PhotoUpload() {
   const { weddingId } = useParams()
   const navigate = useNavigate()
-  const [guest, setGuest] = useState(null)
+  const { guest, loading: authLoading, logout } = useGuestAuth(weddingId)
   const [events, setEvents] = useState([])
   const [photos, setPhotos] = useState([])
   const [uploadData, setUploadData] = useState({
@@ -13,18 +14,19 @@ function PhotoUpload() {
     eventId: '',
     caption: ''
   })
-  const [authData, setAuthData] = useState({
-    email: '',
-    password: '',
-    confirmPassword: '',
-    isLogin: true
-  })
-  const [loading, setLoading] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [totalPhotos, setTotalPhotos] = useState(0)
+  const [loading, setLoading] = useState(false)
+  
+  const PHOTOS_PER_PAGE = 10
 
   useEffect(() => {
-    fetchEvents()
-  }, [weddingId])
+    if (guest) {
+      fetchEvents()
+      fetchGuestPhotos()
+    }
+  }, [guest, currentPage])
 
   const fetchEvents = async () => {
     try {
@@ -41,97 +43,35 @@ function PhotoUpload() {
     }
   }
 
-  const fetchGuestPhotos = async (guestId) => {
+  const fetchGuestPhotos = async () => {
     try {
+      setLoading(true)
+      
+      // Get total count for pagination
+      const { count } = await supabase
+        .from('photos')
+        .select('*', { count: 'exact', head: true })
+        .eq('guest_id', guest.id)
+
+      setTotalPhotos(count || 0)
+
+      // Get paginated photos
       const { data } = await supabase
         .from('photos')
         .select(`
           *,
           events(name)
         `)
-        .eq('guest_id', guestId)
+        .eq('guest_id', guest.id)
         .order('uploaded_at', { ascending: false })
+        .range(
+          (currentPage - 1) * PHOTOS_PER_PAGE,
+          currentPage * PHOTOS_PER_PAGE - 1
+        )
 
       setPhotos(data || [])
     } catch (error) {
       console.error('Error fetching photos:', error)
-    }
-  }
-
-  const handleAuth = async (e) => {
-    e.preventDefault()
-    setLoading(true)
-
-    try {
-      if (authData.isLogin) {
-        // Login existing guest
-        const { data: existingGuest } = await supabase
-          .from('guests')
-          .select('*')
-          .eq('wedding_id', weddingId)
-          .eq('email', authData.email)
-          .single()
-
-        if (!existingGuest) {
-          alert('Email not found. Please register first or check your email.')
-          return
-        }
-
-        // Simple password verification (in production, use proper hashing)
-        if (existingGuest.password_hash !== btoa(authData.password)) {
-          alert('Incorrect password. Please try again.')
-          return
-        }
-
-        setGuest(existingGuest)
-        await fetchGuestPhotos(existingGuest.id)
-      } else {
-        // Register new guest
-        if (authData.password !== authData.confirmPassword) {
-          alert('Passwords do not match.')
-          return
-        }
-
-        if (authData.password.length < 6) {
-          alert('Password must be at least 6 characters long.')
-          return
-        }
-
-        const { data: existingGuest } = await supabase
-          .from('guests')
-          .select('*')
-          .eq('wedding_id', weddingId)
-          .eq('email', authData.email)
-          .single()
-
-        if (existingGuest && existingGuest.password_hash) {
-          alert('Email already registered. Please login instead.')
-          return
-        }
-
-        // Create or update guest with password
-        const { data: newGuest, error } = await supabase
-          .from('guests')
-          .upsert({
-            wedding_id: weddingId,
-            email: authData.email,
-            password_hash: btoa(authData.password),
-            first_name: authData.email.split('@')[0],
-            last_name: '',
-            is_authenticated: true
-          }, {
-            onConflict: 'wedding_id,email'
-          })
-          .select()
-          .single()
-
-        if (error) throw error
-        setGuest(newGuest)
-        alert('Registration successful! You can now upload photos.')
-      }
-    } catch (error) {
-      console.error('Authentication error:', error)
-      alert('Authentication failed. Please try again.')
     } finally {
       setLoading(false)
     }
@@ -214,7 +154,9 @@ function PhotoUpload() {
       const fileInput = document.querySelector('input[type="file"]')
       if (fileInput) fileInput.value = ''
       
-      await fetchGuestPhotos(guest.id)
+      // Reset to first page and refresh photos
+      setCurrentPage(1)
+      await fetchGuestPhotos()
     } catch (error) {
       console.error('Upload error:', error)
       alert('Error uploading photos. Please try again.')
@@ -243,98 +185,35 @@ function PhotoUpload() {
       if (dbError) throw dbError
 
       alert('Photo deleted successfully.')
-      await fetchGuestPhotos(guest.id)
+      
+      // Refresh photos and adjust page if needed
+      const totalPages = Math.ceil((totalPhotos - 1) / PHOTOS_PER_PAGE)
+      if (currentPage > totalPages && currentPage > 1) {
+        setCurrentPage(currentPage - 1)
+      } else {
+        await fetchGuestPhotos()
+      }
     } catch (error) {
       console.error('Delete error:', error)
       alert('Error deleting photo. Please try again.')
     }
   }
 
-  if (!guest) {
-    return (
-      <div className="photo-container">
-        <div className="photo-header">
-          <h1>Photo Upload</h1>
-          <p>Please login or register to upload and manage your photos</p>
-          <button 
-            onClick={() => navigate(`/wedding/${weddingId}`)}
-            className="back-button"
-          >
-            ← Back to Wedding Details
-          </button>
-        </div>
-
-        <div className="auth-container">
-          <div className="auth-toggle">
-            <button 
-              className={authData.isLogin ? 'active' : ''}
-              onClick={() => setAuthData(prev => ({ ...prev, isLogin: true }))}
-            >
-              Login
-            </button>
-            <button 
-              className={!authData.isLogin ? 'active' : ''}
-              onClick={() => setAuthData(prev => ({ ...prev, isLogin: false }))}
-            >
-              Register
-            </button>
-          </div>
-
-          <form onSubmit={handleAuth} className="auth-form">
-            <h2>{authData.isLogin ? 'Login to Your Account' : 'Create Your Account'}</h2>
-            
-            <input
-              type="email"
-              placeholder="Email Address"
-              value={authData.email}
-              onChange={(e) => setAuthData(prev => ({ ...prev, email: e.target.value }))}
-              required
-            />
-            
-            <input
-              type="password"
-              placeholder="Password"
-              value={authData.password}
-              onChange={(e) => setAuthData(prev => ({ ...prev, password: e.target.value }))}
-              required
-              minLength="6"
-            />
-            
-            {!authData.isLogin && (
-              <input
-                type="password"
-                placeholder="Confirm Password"
-                value={authData.confirmPassword}
-                onChange={(e) => setAuthData(prev => ({ ...prev, confirmPassword: e.target.value }))}
-                required
-                minLength="6"
-              />
-            )}
-            
-            <button type="submit" disabled={loading} className="submit-button">
-              {loading ? 'Processing...' : (authData.isLogin ? 'Login' : 'Register')}
-            </button>
-          </form>
-
-          <div className="auth-info">
-            <p><strong>For photo uploads:</strong></p>
-            <ul>
-              <li>Create a secure password to protect your photos</li>
-              <li>You can upload multiple photos at once</li>
-              <li>Supported formats: JPG, PNG, GIF</li>
-              <li>Maximum file size: 10MB per photo</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    )
+  if (authLoading) {
+    return <div className="loading">Authenticating...</div>
   }
+
+  if (!guest) {
+    return <div className="loading">Redirecting to login...</div>
+  }
+
+  const totalPages = Math.ceil(totalPhotos / PHOTOS_PER_PAGE)
 
   return (
     <div className="photo-container">
       <div className="photo-header">
         <h1>Photo Upload</h1>
-        <p>Welcome back, {guest.first_name || guest.email}!</p>
+        <p>Welcome back, {guest.first_name} {guest.last_name}!</p>
         <div className="header-actions">
           <button 
             onClick={() => navigate(`/wedding/${weddingId}`)}
@@ -343,7 +222,7 @@ function PhotoUpload() {
             ← Back to Wedding Details
           </button>
           <button 
-            onClick={() => setGuest(null)}
+            onClick={logout}
             className="logout-button"
           >
             Logout
@@ -401,40 +280,78 @@ function PhotoUpload() {
         </div>
 
         <div className="photos-gallery">
-          <h2>Your Uploaded Photos</h2>
-          {photos.length === 0 ? (
+          <div className="gallery-header">
+            <h2>Your Uploaded Photos</h2>
+            {totalPhotos > 0 && (
+              <p className="photo-count">
+                {totalPhotos} photo{totalPhotos !== 1 ? 's' : ''} total
+              </p>
+            )}
+          </div>
+
+          {loading ? (
+            <div className="loading">Loading photos...</div>
+          ) : totalPhotos === 0 ? (
             <p className="no-photos">No photos uploaded yet. Start by uploading your first photo!</p>
           ) : (
-            <div className="photos-grid">
-              {photos.map(photo => (
-                <div key={photo.id} className="photo-card">
-                  <img 
-                    src={`${supabase.storage.from('wedding-photos').getPublicUrl(photo.file_path).data.publicUrl}`}
-                    alt={photo.original_filename}
-                    className="photo-thumbnail"
-                  />
-                  <div className="photo-info">
-                    <p className="photo-filename">{photo.original_filename}</p>
-                    {photo.events && <p className="photo-event">{photo.events.name}</p>}
-                    {photo.caption && <p className="photo-caption">{photo.caption}</p>}
-                    <div className="photo-meta">
-                      <span className={`approval-status ${photo.is_approved ? 'approved' : 'pending'}`}>
-                        {photo.is_approved ? 'Approved' : 'Pending Approval'}
-                      </span>
-                      <span className="upload-date">
-                        {new Date(photo.uploaded_at).toLocaleDateString()}
-                      </span>
+            <>
+              <div className="photos-grid">
+                {photos.map(photo => (
+                  <div key={photo.id} className="photo-card">
+                    <div className="photo-image-container">
+                      <img 
+                        src={`${supabase.storage.from('wedding-photos').getPublicUrl(photo.file_path).data.publicUrl}`}
+                        alt={photo.original_filename}
+                        className="photo-thumbnail"
+                      />
                     </div>
-                    <button 
-                      onClick={() => deletePhoto(photo)}
-                      className="delete-button"
-                    >
-                      Delete
-                    </button>
+                    <div className="photo-info">
+                      <p className="photo-filename">{photo.original_filename}</p>
+                      {photo.events && <p className="photo-event">{photo.events.name}</p>}
+                      {photo.caption && <p className="photo-caption">{photo.caption}</p>}
+                      <div className="photo-meta">
+                        <span className={`approval-status ${photo.is_approved ? 'approved' : 'pending'}`}>
+                          {photo.is_approved ? 'Approved' : 'Pending Approval'}
+                        </span>
+                        <span className="upload-date">
+                          {new Date(photo.uploaded_at).toLocaleDateString()}
+                        </span>
+                      </div>
+                      <button 
+                        onClick={() => deletePhoto(photo)}
+                        className="delete-button"
+                      >
+                        Delete
+                      </button>
+                    </div>
                   </div>
+                ))}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="pagination">
+                  <button 
+                    onClick={() => setCurrentPage(prev => Math.max(1, prev - 1))}
+                    disabled={currentPage === 1}
+                    className="pagination-button"
+                  >
+                    ← Previous
+                  </button>
+                  
+                  <div className="pagination-info">
+                    <span>Page {currentPage} of {totalPages}</span>
+                  </div>
+                  
+                  <button 
+                    onClick={() => setCurrentPage(prev => Math.min(totalPages, prev + 1))}
+                    disabled={currentPage === totalPages}
+                    className="pagination-button"
+                  >
+                    Next →
+                  </button>
                 </div>
-              ))}
-            </div>
+              )}
+            </>
           )}
         </div>
       </div>

@@ -1,24 +1,23 @@
 import { useState, useEffect } from 'react'
-import { useParams } from 'react-router-dom'
+import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useGuestAuth } from '../hooks/useGuestAuth'
 
 function RSVP() {
   const { weddingId } = useParams()
+  const navigate = useNavigate()
+  const { guest, loading: authLoading, logout } = useGuestAuth(weddingId)
   const [events, setEvents] = useState([])
-  const [guestInfo, setGuestInfo] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    phoneNumber: '',
-    plusOneName: ''
-  })
   const [responses, setResponses] = useState({})
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
-    fetchEvents()
-  }, [weddingId])
+    if (guest) {
+      fetchEvents()
+      fetchExistingResponses()
+    }
+  }, [guest])
 
   const fetchEvents = async () => {
     try {
@@ -47,9 +46,29 @@ function RSVP() {
     }
   }
 
-  const handleGuestInfoChange = (field, value) => {
-    setGuestInfo(prev => ({ ...prev, [field]: value }))
+  const fetchExistingResponses = async () => {
+    try {
+      const { data } = await supabase
+        .from('rsvp_responses')
+        .select('*')
+        .eq('guest_id', guest.id)
+
+      if (data && data.length > 0) {
+        const existingResponses = {}
+        data.forEach(response => {
+          existingResponses[response.event_id] = {
+            status: response.status,
+            guestCount: response.guest_count,
+            notes: response.notes || ''
+          }
+        })
+        setResponses(prev => ({ ...prev, ...existingResponses }))
+      }
+    } catch (error) {
+      console.error('Error fetching existing responses:', error)
+    }
   }
+
 
   const handleResponseChange = (eventId, field, value) => {
     setResponses(prev => ({
@@ -66,25 +85,7 @@ function RSVP() {
     setSubmitting(true)
 
     try {
-      // First, create or update guest record
-      const { data: guest, error: guestError } = await supabase
-        .from('guests')
-        .upsert({
-          wedding_id: weddingId,
-          email: guestInfo.email,
-          first_name: guestInfo.firstName,
-          last_name: guestInfo.lastName,
-          phone_number: guestInfo.phoneNumber,
-          plus_one_name: guestInfo.plusOneName
-        }, {
-          onConflict: 'wedding_id,email'
-        })
-        .select()
-        .single()
-
-      if (guestError) throw guestError
-
-      // Then, submit RSVP responses
+      // Submit RSVP responses for the authenticated guest
       const rsvpData = Object.entries(responses).map(([eventId, response]) => ({
         guest_id: guest.id,
         event_id: eventId,
@@ -110,52 +111,45 @@ function RSVP() {
     }
   }
 
+  if (authLoading) {
+    return <div className="loading">Authenticating...</div>
+  }
+
+  if (!guest) {
+    return <div className="loading">Redirecting to login...</div>
+  }
+
   if (loading) {
     return <div className="loading">Loading events...</div>
   }
 
   return (
     <div className="rsvp-container">
-      <h1>RSVP for Wedding Events</h1>
+      <div className="rsvp-header">
+        <h1>RSVP for Wedding Events</h1>
+        <p>Welcome, {guest.first_name} {guest.last_name}!</p>
+        <div className="header-actions">
+          <button 
+            type="button"
+            onClick={() => navigate(`/wedding/${weddingId}`)}
+            className="back-button"
+          >
+            ← Back to Wedding Details
+          </button>
+          <button 
+            type="button"
+            onClick={logout}
+            className="logout-button"
+          >
+            Logout
+          </button>
+        </div>
+      </div>
       
       <form onSubmit={handleSubmit} className="rsvp-form">
         <div className="guest-info">
-          <h2>Your Information</h2>
-          <div className="form-row">
-            <input
-              type="text"
-              placeholder="First Name"
-              value={guestInfo.firstName}
-              onChange={(e) => handleGuestInfoChange('firstName', e.target.value)}
-              required
-            />
-            <input
-              type="text"
-              placeholder="Last Name"
-              value={guestInfo.lastName}
-              onChange={(e) => handleGuestInfoChange('lastName', e.target.value)}
-              required
-            />
-          </div>
-          <input
-            type="email"
-            placeholder="Email Address"
-            value={guestInfo.email}
-            onChange={(e) => handleGuestInfoChange('email', e.target.value)}
-            required
-          />
-          <input
-            type="tel"
-            placeholder="Phone Number (optional)"
-            value={guestInfo.phoneNumber}
-            onChange={(e) => handleGuestInfoChange('phoneNumber', e.target.value)}
-          />
-          <input
-            type="text"
-            placeholder="Plus One Name (optional)"
-            value={guestInfo.plusOneName}
-            onChange={(e) => handleGuestInfoChange('plusOneName', e.target.value)}
-          />
+          <h2>Your RSVP Status</h2>
+          <p>Please respond for each event below. You can update your responses anytime.</p>
         </div>
 
         <div className="events-rsvp">

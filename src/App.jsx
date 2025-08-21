@@ -5,6 +5,11 @@ import RSVP from './pages/RSVP'
 import SpecialRequests from './pages/SpecialRequests'
 import PhotoUpload from './pages/PhotoUpload'
 import AdminDashboard from './pages/AdminDashboard'
+import AdminLogin from './pages/AdminLogin'
+import AdminDashboardNew from './pages/AdminDashboardNew'
+import WeddingSetup from './pages/WeddingSetup'
+import GuestManagement from './pages/GuestManagement'
+import GuestLogin from './pages/GuestLogin'
 import './App.css'
 
 function App() {
@@ -18,6 +23,11 @@ function App() {
           <Route path="/wedding/:weddingId/requests" element={<SpecialRequests />} />
           <Route path="/wedding/:weddingId/photos" element={<PhotoUpload />} />
           <Route path="/wedding/:weddingId/admin" element={<AdminDashboard />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/admin/dashboard" element={<AdminDashboardNew />} />
+          <Route path="/admin/setup" element={<WeddingSetup />} />
+          <Route path="/admin/guests" element={<GuestManagement />} />
+          <Route path="/guest/login" element={<GuestLogin />} />
         </Routes>
       </div>
     </Router>

@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useParams, useLocation, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useGuestAuth } from '../hooks/useGuestAuth'
 
 function WeddingDetails() {
   const { weddingId } = useParams()
   const location = useLocation()
+  const { guest, loading: authLoading, logout } = useGuestAuth(weddingId)
   const [wedding, setWedding] = useState(location.state?.wedding || null)
   const [events, setEvents] = useState([])
   const [loading, setLoading] = useState(!wedding)
@@ -39,6 +41,10 @@ function WeddingDetails() {
     }
   }
 
+  if (authLoading) {
+    return <div className="loading">Authenticating...</div>
+  }
+
   if (loading) {
     return <div className="loading">Loading wedding details...</div>
   }
@@ -65,9 +71,6 @@ function WeddingDetails() {
         </Link>
         <Link to={`/wedding/${weddingId}/photos`} className="action-button">
           📸 Upload Photos
-        </Link>
-        <Link to={`/wedding/${weddingId}/admin`} className="action-button admin-link">
-          👑 Admin Dashboard
         </Link>
       </div>
 

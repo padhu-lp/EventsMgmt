@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { useGuestAuth } from '../hooks/useGuestAuth'
 
 function SpecialRequests() {
   const { weddingId } = useParams()
   const navigate = useNavigate()
-  const [guest, setGuest] = useState(null)
+  const { guest, loading: authLoading, logout } = useGuestAuth(weddingId)
   const [events, setEvents] = useState([])
   const [requests, setRequests] = useState([])
   const [newRequest, setNewRequest] = useState({
