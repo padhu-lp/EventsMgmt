@@ -10,6 +10,7 @@ import AdminDashboardNew from './pages/AdminDashboardNew'
 import WeddingSetup from './pages/WeddingSetup'
 import GuestManagement from './pages/GuestManagement'
 import GuestLogin from './pages/GuestLogin'
+import ManageResponses from './pages/ManageResponses'
 import './App.css'
 
 function App() {
@@ -27,6 +28,7 @@ function App() {
           <Route path="/admin/dashboard" element={<AdminDashboardNew />} />
           <Route path="/admin/setup" element={<WeddingSetup />} />
           <Route path="/admin/guests" element={<GuestManagement />} />
+          <Route path="/admin/manage/:weddingId" element={<ManageResponses />} />
           <Route path="/guest/login" element={<GuestLogin />} />
         </Routes>
       </div>

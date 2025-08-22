@@ -11,6 +11,7 @@ function RSVP() {
   const [responses, setResponses] = useState({})
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [hasSubmitted, setHasSubmitted] = useState(false)
 
   useEffect(() => {
     if (guest) {
@@ -63,6 +64,7 @@ function RSVP() {
           }
         })
         setResponses(prev => ({ ...prev, ...existingResponses }))
+        setHasSubmitted(true) // Mark as submitted if responses exist
       }
     } catch (error) {
       console.error('Error fetching existing responses:', error)
@@ -102,6 +104,7 @@ function RSVP() {
 
       if (rsvpError) throw rsvpError
 
+      setHasSubmitted(true)
       alert('RSVP submitted successfully!')
     } catch (error) {
       console.error('Error submitting RSVP:', error)
@@ -126,7 +129,7 @@ function RSVP() {
   return (
     <div className="rsvp-container">
       <div className="rsvp-header">
-        <h1>RSVP for Wedding Events</h1>
+        <h1>{hasSubmitted ? 'Your RSVP Responses' : 'RSVP for Wedding Events'}</h1>
         <p>Welcome, {guest.first_name} {guest.last_name}!</p>
         <div className="header-actions">
           <button 
@@ -146,80 +149,129 @@ function RSVP() {
         </div>
       </div>
       
-      <form onSubmit={handleSubmit} className="rsvp-form">
-        <div className="guest-info">
-          <h2>Your RSVP Status</h2>
-          <p>Please respond for each event below. You can update your responses anytime.</p>
-        </div>
+      {hasSubmitted ? (
+        // Show response summary after submission
+        <div className="rsvp-summary">
+          <div className="guest-info">
+            <h2>✅ Thank You for Your Response!</h2>
+            <p>Your RSVP has been submitted successfully. Here's a summary of your responses:</p>
+          </div>
 
-        <div className="events-rsvp">
-          <h2>Event RSVPs</h2>
-          {events.map(event => (
-            <div key={event.id} className="event-rsvp">
-              <h3>{event.name}</h3>
-              <p>{new Date(event.event_date).toLocaleString()}</p>
+          <div className="response-summary">
+            {events.map(event => {
+              const response = responses[event.id]
+              if (!response) return null
               
-              <div className="rsvp-options">
-                <label>
-                  <input
-                    type="radio"
-                    name={`status-${event.id}`}
-                    value="attending"
-                    checked={responses[event.id]?.status === 'attending'}
-                    onChange={(e) => handleResponseChange(event.id, 'status', e.target.value)}
-                  />
-                  Attending
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name={`status-${event.id}`}
-                    value="not_attending"
-                    checked={responses[event.id]?.status === 'not_attending'}
-                    onChange={(e) => handleResponseChange(event.id, 'status', e.target.value)}
-                  />
-                  Not Attending
-                </label>
-                <label>
-                  <input
-                    type="radio"
-                    name={`status-${event.id}`}
-                    value="maybe"
-                    checked={responses[event.id]?.status === 'maybe'}
-                    onChange={(e) => handleResponseChange(event.id, 'status', e.target.value)}
-                  />
-                  Maybe
-                </label>
-              </div>
+              return (
+                <div key={event.id} className="response-item">
+                  <h3>{event.name}</h3>
+                  <div className="event-details">
+                    <p className="event-date">{new Date(event.event_date).toLocaleString()}</p>
+                    <div className={`status-badge ${response.status}`}>
+                      {response.status === 'attending' ? '✅ Attending' : 
+                       response.status === 'not_attending' ? '❌ Not Attending' : 
+                       '❓ Maybe'}
+                    </div>
+                    {response.status === 'attending' && response.guestCount > 1 && (
+                      <p className="guest-count">👥 {response.guestCount} guests</p>
+                    )}
+                    {response.notes && (
+                      <p className="response-notes">📝 {response.notes}</p>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
 
-              {responses[event.id]?.status === 'attending' && (
-                <div className="guest-count">
+          <div className="update-section">
+            <p>Need to update your response?</p>
+            <button 
+              type="button"
+              onClick={() => setHasSubmitted(false)}
+              className="update-button"
+            >
+              Update RSVP
+            </button>
+          </div>
+        </div>
+      ) : (
+        // Show RSVP form for new/updating responses
+        <form onSubmit={handleSubmit} className="rsvp-form">
+          <div className="guest-info">
+            <h2>Your RSVP Status</h2>
+            <p>Please respond for each event below. You can update your responses anytime.</p>
+          </div>
+
+          <div className="events-rsvp">
+            <h2>Event RSVPs</h2>
+            {events.map(event => (
+              <div key={event.id} className="event-rsvp">
+                <h3>{event.name}</h3>
+                <p>{new Date(event.event_date).toLocaleString()}</p>
+                
+                <div className="rsvp-options">
                   <label>
-                    Number of Guests:
                     <input
-                      type="number"
-                      min="1"
-                      max={event.max_guests || 10}
-                      value={responses[event.id]?.guestCount || 1}
-                      onChange={(e) => handleResponseChange(event.id, 'guestCount', parseInt(e.target.value))}
+                      type="radio"
+                      name={`status-${event.id}`}
+                      value="attending"
+                      checked={responses[event.id]?.status === 'attending'}
+                      onChange={(e) => handleResponseChange(event.id, 'status', e.target.value)}
                     />
+                    Attending
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name={`status-${event.id}`}
+                      value="not_attending"
+                      checked={responses[event.id]?.status === 'not_attending'}
+                      onChange={(e) => handleResponseChange(event.id, 'status', e.target.value)}
+                    />
+                    Not Attending
+                  </label>
+                  <label>
+                    <input
+                      type="radio"
+                      name={`status-${event.id}`}
+                      value="maybe"
+                      checked={responses[event.id]?.status === 'maybe'}
+                      onChange={(e) => handleResponseChange(event.id, 'status', e.target.value)}
+                    />
+                    Maybe
                   </label>
                 </div>
-              )}
 
-              <textarea
-                placeholder="Any notes or special requests for this event?"
-                value={responses[event.id]?.notes || ''}
-                onChange={(e) => handleResponseChange(event.id, 'notes', e.target.value)}
-              />
-            </div>
-          ))}
-        </div>
+                {responses[event.id]?.status === 'attending' && (
+                  <div className="guest-count">
+                    <label>
+                      Number of Guests:
+                      <input
+                        type="number"
+                        min="1"
+                        max={event.max_guests || 10}
+                        value={responses[event.id]?.guestCount || 1}
+                        onChange={(e) => handleResponseChange(event.id, 'guestCount', parseInt(e.target.value))}
+                      />
+                    </label>
+                  </div>
+                )}
 
-        <button type="submit" disabled={submitting} className="submit-button">
-          {submitting ? 'Submitting...' : 'Submit RSVP'}
-        </button>
-      </form>
+                <textarea
+                  placeholder="Any notes or special requests for this event?"
+                  value={responses[event.id]?.notes || ''}
+                  onChange={(e) => handleResponseChange(event.id, 'notes', e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+
+          <button type="submit" disabled={submitting} className="submit-button">
+            {submitting ? 'Submitting...' : 'Submit RSVP'}
+          </button>
+        </form>
+      )}
     </div>
   )
 }

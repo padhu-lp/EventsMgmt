@@ -41,8 +41,8 @@ Deno.serve(async (req) => {
                 background-color: #f9f9f9;
               }
               .invitation-card {
-                background: linear-gradient(135deg, #ffeef8 0%, #fff5f0 100%);
-                border: 2px solid #d4af37;
+                background: linear-gradient(135deg, #fff8e7 0%, #fef4e8 100%);
+                border: 2px solid rgb(205,142,51);
                 border-radius: 15px;
                 padding: 40px;
                 text-align: center;
@@ -50,13 +50,13 @@ Deno.serve(async (req) => {
               }
               .header {
                 font-size: 28px;
-                color: #d4af37;
+                color: rgb(205,142,51);
                 margin-bottom: 30px;
                 font-weight: bold;
               }
               .names {
                 font-size: 36px;
-                color: #8b4513;
+                color: rgb(171,45,45);
                 margin: 20px 0;
                 font-style: italic;
               }
@@ -86,17 +86,17 @@ Deno.serve(async (req) => {
               .login-code {
                 font-size: 24px;
                 font-weight: bold;
-                color: #d4af37;
+                color: rgb(205,142,51);
                 background-color: #fff;
                 padding: 10px 20px;
                 border-radius: 5px;
                 display: inline-block;
                 margin: 10px 0;
-                border: 2px dashed #d4af37;
+                border: 2px dashed rgb(205,142,51);
               }
               .button {
                 display: inline-block;
-                background-color: #d4af37;
+                background-color: rgb(205,142,51);
                 color: white;
                 padding: 12px 30px;
                 text-decoration: none;
@@ -214,16 +214,16 @@ Deno.serve(async (req) => {
               .token {
                 font-size: 24px;
                 font-weight: bold;
-                color: #d4af37;
+                color: rgb(205,142,51);
                 background-color: #f9f9f9;
                 padding: 15px;
                 border-radius: 5px;
                 margin: 20px 0;
-                border: 2px dashed #d4af37;
+                border: 2px dashed rgb(205,142,51);
               }
               .button {
                 display: inline-block;
-                background-color: #d4af37;
+                background-color: rgb(205,142,51);
                 color: white;
                 padding: 12px 30px;
                 text-decoration: none;

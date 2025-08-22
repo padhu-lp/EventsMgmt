@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { sendGuestToken } from '../services/supabaseEmailService'
@@ -16,6 +16,7 @@ function GuestLogin() {
   const [wedding, setWedding] = useState(null)
   const [error, setError] = useState('')
   const [tokenSent, setTokenSent] = useState(false)
+  const tokenInputRef = useRef(null)
 
   useEffect(() => {
     // Check if guest is already authenticated
@@ -25,6 +26,15 @@ function GuestLogin() {
       navigate(`/wedding/${guestData.wedding_id}`)
     }
   }, [navigate])
+
+  useEffect(() => {
+    // Auto-focus token input when token step is shown
+    if (step === 'token' && tokenInputRef.current) {
+      setTimeout(() => {
+        tokenInputRef.current.focus()
+      }, 100)
+    }
+  }, [step])
 
   const handleEmailSubmit = async (e) => {
     e.preventDefault()
@@ -269,14 +279,15 @@ function GuestLogin() {
                 <input
                   type="text"
                   id="token"
+                  ref={tokenInputRef}
                   value={formData.token}
                   onChange={(e) => setFormData({ ...formData, token: e.target.value.replace(/\D/g, '').slice(0, 4) })}
-                  placeholder="1234"
                   maxLength="4"
                   pattern="[0-9]{4}"
                   required
                   disabled={loading}
                   className="token-input"
+                  autoComplete="one-time-code"
                 />
               </div>
 

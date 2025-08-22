@@ -69,7 +69,21 @@ function PhotoUpload() {
           currentPage * PHOTOS_PER_PAGE - 1
         )
 
-      setPhotos(data || [])
+      // Generate public URLs for photos that don't have them
+      if (data) {
+        const photosWithUrls = data.map(photo => {
+          if (photo.file_path && !photo.photo_url) {
+            const { data: { publicUrl } } = supabase.storage
+              .from('wedding-photos')
+              .getPublicUrl(photo.file_path)
+            return { ...photo, photo_url: publicUrl }
+          }
+          return photo
+        })
+        setPhotos(photosWithUrls)
+      } else {
+        setPhotos([])
+      }
     } catch (error) {
       console.error('Error fetching photos:', error)
     } finally {
@@ -134,6 +148,7 @@ function PhotoUpload() {
             filename: fileName,
             original_filename: file.name,
             file_path: filePath,
+            photo_url: publicUrl,
             file_size: file.size,
             mime_type: file.type,
             caption: uploadData.caption,
